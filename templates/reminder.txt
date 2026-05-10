@@ -1,0 +1,6 @@
+Hello {{name}},
+
+Reminder: {{task}}
+
+Regards,
+Automation System
