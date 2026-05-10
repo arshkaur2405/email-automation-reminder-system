@@ -54,3 +54,4 @@ class DataManager:
         if not result.empty:
             return result.iloc[0].to_dict()
         return None
+    # ...

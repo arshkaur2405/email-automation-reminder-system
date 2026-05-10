@@ -21,3 +21,4 @@ if not EMAIL_USER:
 
 if not EMAIL_PASS:
     print("⚠️ WARNING: EMAIL_PASS not found in .env file")
+    # ..
