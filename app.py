@@ -134,3 +134,4 @@ if show_logs:
 st.markdown("---")
 st.markdown("🚀 Built with Python + Streamlit | Email Automation System")
 st.caption(f"Last updated: {datetime.now()}")
+# ...
