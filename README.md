@@ -1,71 +1,80 @@
-📧 Email Automation & Reminder System
-🚀 Project Overview
+# 📧 Email Automation & Reminder System
 
-The Email Automation & Reminder System is a Python-based automation project that sends personalized emails based on scheduled reminders stored in CSV files. It also provides a Streamlit dashboard to visualize email delivery reports, logs, and performance metrics.
+## 🚀 Project Overview
 
-This project simulates real-world business automation workflows used in HR, operations, sales follow-ups, and productivity systems.
+The **Email Automation & Reminder System** is a Python-based automation project that sends scheduled, personalized emails using CSV data and templates. It also includes a **Streamlit dashboard** for visualizing email reports, logs, and system performance.
 
-🎯 Problem Statement
+This project simulates real-world automation systems used in **HR, operations, sales follow-ups, and productivity management tools**.
 
-Companies often need to:
+---
 
-Send repetitive reminder emails
-Follow up with users or employees
-Track email delivery status
-Automate scheduling tasks
+## 🎯 Problem Statement
+
+Many organizations need to:
+- Send repetitive reminder emails
+- Automate follow-ups and notifications
+- Track email delivery status
+- Manage scheduled communication
 
 Doing this manually is time-consuming and error-prone.
 
-This project solves that using Python automation + scheduling + dashboard visualization.
+This project solves that using **Python automation + scheduling + data visualization**.
 
-💡 Key Features
-📩 Automated email sending (SMTP)
-⏰ Scheduled reminders system
-📂 CSV-based contact management
-🧾 Email templates with personalization
-📊 Streamlit dashboard with analytics
-📈 Success/Failure tracking
-📝 Logging system for monitoring
-🧪 DRY RUN mode (safe testing)
-📄 Auto-generated reports (CSV)
-🛠 Tech Stack
-Python 🐍
-Pandas 📊
-SMTP (Email Automation) 📧
-Schedule ⏰
-Streamlit 📈
-Plotly 📉
-Logging 🧾
-CSV Files 📂
-📁 Project Structure
+---
+
+## 💡 Key Features
+
+- 📩 Automated email sending using SMTP
+- ⏰ Scheduled reminder system
+- 📂 CSV-based contact and task management
+- 🧾 Email template personalization
+- 📊 Streamlit dashboard with analytics
+- 📈 Success and failure tracking
+- 📝 Logging system for debugging
+- 🧪 DRY RUN mode (safe testing without sending emails)
+- 📄 Auto-generated reports (CSV format)
+
+---
+
+## 🛠 Tech Stack
+
+- Python 🐍
+- Pandas 📊
+- SMTP (Email Automation) 📧
+- Schedule ⏰
+- Streamlit 📈
+- Plotly 📉
+- Logging 🧾
+- CSV Files 📂
+
+---
+
+## 📁 Project Structure
+
+```text
 Email-Automation-Reminder-System/
 │
-├── data/                   # Input CSV files (contacts, reminders)
+├── data/                
+├── templates/
+├── src/                  
+│   ├── __init__.py
+│   ├── config.py
+│   ├── mail_utils.py
+│   ├── data_manager.py
 │
-├── templates/              # Email templates (txt/html)
+├── outputs/                
+├── logs/                   
+├── images/                 
+├── docs/                
 │
-├── src/                    # Core backend modules
-│   ├── __init__.py         # Package marker (IMPORTANT FIX)
-│   ├── config.py           # Environment variables loader
-│   ├── mail_utils.py       # SMTP email sending logic
-│   ├── data_manager.py     # Data processing (Pandas logic)
-│
-├── outputs/                # Generated reports (CSV)
-│
-├── logs/                   # Application logs
-│
-├── images/                 # Screenshots for GitHub README
-│
-├── docs/                   # Documentation / advanced guides
-│
-├── main.py                 # Entry point (automation engine)
-├── app.py                  # Streamlit dashboard (UI layer)
-├── requirements.txt       # Dependencies
-├── README.md               # Project documentation
-│
-├── .env                    # (LOCAL ONLY - DO NOT PUSH)
-├── .env.example            # Public template for setup
-├── .gitignore              # Ignore rules
+├── main.py              
+├── app.py                  
+├── requirements.txt
+├── README.md
+├── .env
+├── .env.example
+├── .gitignore
+
 
 ⚙️ Installation & Setup
 1️⃣ Clone Repository
@@ -93,50 +102,45 @@ EMAIL_USER=your_email@gmail.com
 EMAIL_PASS=your_app_password
 DRY_RUN=True
 
-👉 Use Gmail App Password, not normal password.
+👉 Use Gmail App Password (not normal password)
 
 ▶️ How to Run Project
-1️⃣ Run Email Automation
+1️⃣ Run Automation Engine
 python main.py
 2️⃣ Run Dashboard
 streamlit run app.py
 🧪 DRY RUN Mode
 
-To test without sending real emails:
+Safe testing mode:
 
 DRY_RUN=True
 
-✔ Emails will be simulated
-✔ No real email is sent
-✔ Safe for testing
+✔ No real emails sent
+✔ Logs simulated output
+✔ Safe for development
 
 📊 Sample Output
-Console Output
 System Started | Mode: DRY RUN
 Loaded Contacts: 10
 Loaded Reminders: 10
 [DRY RUN] Email → John Doe
+[DRY RUN] Email → Aman Singh
 Report generated successfully
-Dashboard Features
+
+📈 Dashboard Features
 Total emails sent
 Success vs failure chart
 Task distribution graph
 Execution logs viewer
 Downloadable report
-📸 Screenshots
 
-Add screenshots inside /images folder:
-
-Dashboard UI
-Terminal output
-Report CSV
 📌 Learning Outcomes
 
 This project demonstrates:
 
 Python automation workflows
-Email system integration
-Scheduling jobs
+Email system integration (SMTP)
+Task scheduling
 Data handling using Pandas
 Dashboard creation using Streamlit
 Real-world system design thinking
