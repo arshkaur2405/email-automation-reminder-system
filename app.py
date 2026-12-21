@@ -1,14 +1,15 @@
 
-import streamlit as st
-import pandas as pd
-import plotly.express as px
 import os
 from datetime import datetime
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
 
 # ---------------- PAGE CONFIG ----------------
 
 st.set_page_config(
-    page_title="Email Automation System",
+    page_title="Email Automation Dashboard",
     page_icon="📧",
     layout="wide"
 )
@@ -17,34 +18,28 @@ st.set_page_config(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-REPORT_PATH = os.path.join(
-    BASE_DIR, "outputs", "report.csv"
-)
-
-LOG_PATH = os.path.join(
-    BASE_DIR, "logs", "app.log"
-)
+REPORT_PATH = os.path.join(BASE_DIR, "outputs", "report.csv")
+LOG_PATH = os.path.join(BASE_DIR, "logs", "app.log")
 
 # ---------------- CUSTOM CSS ----------------
 
 st.markdown("""
 <style>
     .main-title {
-        font-size: 40px;
+        font-size: 38px;
         font-weight: 700;
         color: #4A90E2;
     }
 
     .sub-text {
-        font-size: 18px;
+        font-size: 16px;
         color: gray;
     }
 
-    .card {
-        padding: 20px;
-        border-radius: 12px;
+    div[data-testid="stMetric"] {
         background-color: #f4f6f8;
-        box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
+        padding: 16px;
+        border-radius: 12px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -65,16 +60,17 @@ st.markdown("---")
 
 # ---------------- SIDEBAR ----------------
 
-st.sidebar.header("⚙ Controls")
+st.sidebar.header("⚙️ Controls")
 
 if st.sidebar.button("🔄 Refresh Dashboard"):
     st.rerun()
 
-show_logs = st.sidebar.checkbox("Show Logs", value=False)
+show_logs = st.sidebar.checkbox("Show System Logs", value=False)
 
 # ---------------- LOAD DATA ----------------
 
 def load_report():
+
     if os.path.exists(REPORT_PATH):
         try:
             return pd.read_csv(REPORT_PATH)
@@ -85,6 +81,7 @@ def load_report():
 
 
 def load_logs():
+
     if os.path.exists(LOG_PATH):
         with open(LOG_PATH, "r", encoding="utf-8") as file:
             return file.readlines()
@@ -94,90 +91,141 @@ def load_logs():
 
 df = load_report()
 
-# ---------------- IF NO DATA ----------------
+# ---------------- EMPTY REPORT ----------------
 
 if df.empty:
-    st.warning("⚠ No execution data found. Run main.py first.")
+    st.warning("No execution data found. Run main.py first.")
     st.stop()
 
-# ---------------- STATUS METRICS ----------------
+if "Status" not in df.columns:
+    st.error("The execution report does not contain a Status column.")
+    st.stop()
+
+# ---------------- STATUS COUNTS ----------------
 
 total = len(df)
 
-sent = len(df[df["Status"] == "SENT"])
+sent = int((df["Status"] == "SENT").sum())
+dry_run = int((df["Status"] == "DRY RUN").sum())
+scheduled = int((df["Status"] == "SCHEDULED").sum())
+already_sent = int((df["Status"] == "ALREADY SENT").sum())
 
-dry_run = len(df[df["Status"] == "DRY RUN"])
+failed = int((df["Status"] == "FAILED").sum())
 
-issues = len(
-    df[
-        ~df["Status"].isin(["SENT", "DRY RUN"])
-    ]
+issues = int(
+    df["Status"].isin([
+        "FAILED",
+        "MISSING TEMPLATE",
+        "NO MATCHING CONTACT",
+        "CANCELLED",
+    ]).sum()
 )
+
+# ---------------- KPI DASHBOARD ----------------
 
 col1, col2, col3, col4 = st.columns(4)
 
 with col1:
-    st.metric("📨 Total Emails", total)
+    st.metric("📧 Total Reminders", total)
 
 with col2:
-    st.metric("✅ Actually Sent", sent)
+    st.metric("✅ Successfully Sent", sent)
 
 with col3:
     st.metric("🧪 Dry Run", dry_run)
 
 with col4:
-    st.metric("⚠ Issues", issues)
+    st.metric("🕒 Scheduled", scheduled)
+
+col5, col6, col7 = st.columns(3)
+
+with col5:
+    st.metric("🔁 Already Sent", already_sent)
+
+with col6:
+    st.metric("❌ Failed", failed)
+
+with col7:
+    st.metric("⚠️ Issues", issues)
 
 st.markdown("---")
 
 # ---------------- CHARTS ----------------
 
-col5, col6 = st.columns(2)
+chart1, chart2 = st.columns(2)
 
-with col5:
+with chart1:
+
     st.subheader("📊 Execution Status")
 
-    status_counts = df["Status"].value_counts().reset_index()
+    status_counts = (
+        df["Status"]
+        .value_counts()
+        .reset_index()
+    )
+
     status_counts.columns = ["Status", "Count"]
 
     fig1 = px.pie(
         status_counts,
         names="Status",
         values="Count",
-        title="Email Execution Breakdown"
+        title="Reminder Status Breakdown",
+        hole=0.35
     )
 
     st.plotly_chart(fig1, use_container_width=True)
 
-with col6:
+with chart2:
+
     st.subheader("📌 Task Distribution")
 
     if "Task" in df.columns:
+
         fig2 = px.bar(
             df,
             x="Task",
             color="Status",
-            title="Tasks by Execution Status"
+            title="Tasks by Execution Status",
+            barmode="group"
         )
 
         st.plotly_chart(fig2, use_container_width=True)
 
 st.markdown("---")
 
-# ---------------- EXECUTION REPORT ----------------
+# ---------------- STATUS FILTER ----------------
 
-st.subheader("📄 Execution Report")
+st.subheader("📋 Reminder Execution Report")
+
+available_statuses = sorted(df["Status"].dropna().unique())
+
+selected_statuses = st.multiselect(
+    "Filter by status",
+    options=available_statuses,
+    default=available_statuses
+)
+
+filtered_df = df[
+    df["Status"].isin(selected_statuses)
+]
+
+# ---------------- STATUS COLOURS ----------------
 
 def highlight_status(row):
 
-    if row["Status"] == "SENT":
-        color = "background-color: #d4edda"
+    colors = {
+        "SENT": "background-color: #d4edda",
+        "DRY RUN": "background-color: #fff3cd",
+        "SCHEDULED": "background-color: #dbeafe",
+        "ALREADY SENT": "background-color: #e9d5ff",
+        "FAILED": "background-color: #f8d7da",
+        "MISSING TEMPLATE": "background-color: #f8d7da",
+        "NO MATCHING CONTACT": "background-color: #f8d7da",
+        "CANCELLED": "background-color: #e5e7eb",
+    }
 
-    elif row["Status"] == "DRY RUN":
-        color = "background-color: #fff3cd"
-
-    else:
-        color = "background-color: #f8d7da"
+    color = colors.get(row["Status"], "")
 
     return [
         color if column == "Status" else ""
@@ -185,20 +233,21 @@ def highlight_status(row):
     ]
 
 
-styled_df = df.style.apply(
+styled_df = filtered_df.style.apply(
     highlight_status,
     axis=1
 )
 
 st.dataframe(
     styled_df,
-    use_container_width=True
+    use_container_width=True,
+    hide_index=True
 )
 
 # ---------------- DOWNLOAD REPORT ----------------
 
 st.download_button(
-    label="⬇ Download Execution Report",
+    label="⬇️ Download Execution Report",
     data=df.to_csv(index=False).encode("utf-8"),
     file_name="email_execution_report.csv",
     mime="text/csv"
@@ -227,4 +276,4 @@ st.markdown(
     "🚀 Built with Python + Streamlit | Email Automation System"
 )
 
-st.caption(f"Last updated: {datetime.now()}")
+st.caption(f"Dashboard last refreshed: {datetime.now().strftime('%d-%m-%Y %H:%M:%S')}")

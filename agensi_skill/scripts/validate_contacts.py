@@ -2,6 +2,7 @@
 import csv
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 REQUIRED_COLUMNS = {
@@ -10,6 +11,7 @@ REQUIRED_COLUMNS = {
         "name",
         "email",
         "task",
+        "scheduled_date",
         "scheduled_time",
         "template_name",
         "reminder_text",
@@ -64,18 +66,15 @@ def validate_csv(csv_path, dataset_type):
                 if key is not None
             }
 
-            # Check required fields
             for column in required:
                 if not record.get(column):
                     errors.append(f"Missing {column}")
 
-            # Validate email format
             email = record.get("email", "").lower()
 
             if email and not EMAIL_PATTERN.fullmatch(email):
                 errors.append("Invalid email address")
 
-            # Contacts: email addresses must be unique
             if dataset_type == "contacts":
                 if email and email in seen_emails:
                     errors.append("Duplicate email address")
@@ -83,13 +82,15 @@ def validate_csv(csv_path, dataset_type):
                 if email:
                     seen_emails.add(email)
 
-            # Reminders: allow multiple reminders per person,
-            # but reject duplicate email + task + scheduled time.
             elif dataset_type == "reminders":
+                scheduled_date = record.get("scheduled_date", "")
+                scheduled_time = record.get("scheduled_time", "")
+
                 reminder_key = (
                     email,
                     record.get("task", "").lower(),
-                    record.get("scheduled_time", ""),
+                    scheduled_date,
+                    scheduled_time,
                 )
 
                 if all(reminder_key) and reminder_key in seen_reminders:
@@ -98,9 +99,13 @@ def validate_csv(csv_path, dataset_type):
                 if all(reminder_key):
                     seen_reminders.add(reminder_key)
 
-            # Validate reminder time
-            if dataset_type == "reminders":
-                scheduled_time = record.get("scheduled_time", "")
+                if scheduled_date:
+                    try:
+                        datetime.strptime(scheduled_date, "%Y-%m-%d")
+                    except ValueError:
+                        errors.append(
+                            "Invalid scheduled_date; expected YYYY-MM-DD"
+                        )
 
                 if scheduled_time and not TIME_PATTERN.fullmatch(
                     scheduled_time
@@ -109,7 +114,6 @@ def validate_csv(csv_path, dataset_type):
                         "Invalid scheduled_time; expected HH:MM"
                     )
 
-            # Store valid and invalid records
             if errors:
                 invalid_records.append({
                     "row": row_number,

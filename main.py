@@ -34,6 +34,14 @@ logging.basicConfig(
 CONTACTS_PATH = "data/contacts.csv"
 REMINDERS_PATH = "data/reminders.csv"
 REPORT_PATH = "outputs/report.csv"
+SENT_HISTORY_PATH = "outputs/sent_reminders.csv"
+
+HISTORY_COLUMNS = [
+    "email",
+    "task",
+    "scheduled_date",
+    "scheduled_time",
+]
 
 
 # ---------------- EMAIL FUNCTION ----------------
@@ -98,6 +106,69 @@ def validate_input_files():
     return contacts_result, reminders_result
 
 
+# ---------------- SENT HISTORY ----------------
+
+def load_sent_history():
+
+    if not os.path.exists(SENT_HISTORY_PATH):
+        return set()
+
+    if os.path.getsize(SENT_HISTORY_PATH) == 0:
+        return set()
+
+    history = pd.read_csv(SENT_HISTORY_PATH)
+
+    if not set(HISTORY_COLUMNS).issubset(history.columns):
+        raise ValueError(
+            "Sent history file has an invalid structure. "
+            "Processing stopped to prevent duplicate emails."
+        )
+
+    sent_keys = set()
+
+    for _, row in history.iterrows():
+        sent_keys.add((
+            str(row["email"]).strip().lower(),
+            str(row["task"]).strip().lower(),
+            str(row["scheduled_date"]).strip(),
+            str(row["scheduled_time"]).strip(),
+        ))
+
+    return sent_keys
+
+
+def make_reminder_key(row):
+
+    return (
+        str(row["email"]).strip().lower(),
+        str(row["task"]).strip().lower(),
+        str(row["scheduled_date"]).strip(),
+        str(row["scheduled_time"]).strip(),
+    )
+
+
+def record_successful_send(row):
+
+    history_record = pd.DataFrame([{
+        "email": str(row["email"]).strip().lower(),
+        "task": str(row["task"]).strip(),
+        "scheduled_date": str(row["scheduled_date"]).strip(),
+        "scheduled_time": str(row["scheduled_time"]).strip(),
+    }])
+
+    file_exists = (
+        os.path.exists(SENT_HISTORY_PATH)
+        and os.path.getsize(SENT_HISTORY_PATH) > 0
+    )
+
+    history_record.to_csv(
+        SENT_HISTORY_PATH,
+        mode="a",
+        header=not file_exists,
+        index=False,
+    )
+
+
 # ---------------- CORE AUTOMATION ENGINE ----------------
 
 def automation_engine():
@@ -105,10 +176,10 @@ def automation_engine():
     results = []
 
     try:
-        # 1. Validate CSV files before processing
+        # 1. Validate input files
         contacts_result, reminders_result = validate_input_files()
 
-        # 2. Load validated data
+        # 2. Load validated records
         contacts = pd.DataFrame(contacts_result["valid_records"])
         reminders = pd.DataFrame(reminders_result["valid_records"])
 
@@ -116,7 +187,10 @@ def automation_engine():
             print("No contacts or reminders available.")
             return
 
-        # 3. Prepare data for merging
+        # 3. Load successful-send history
+        sent_keys = load_sent_history()
+
+        # 4. Match reminders with contacts
         contacts = contacts.rename(
             columns={"name": "contact_name"}
         )
@@ -125,7 +199,6 @@ def automation_engine():
             columns={"name": "reminder_name"}
         )
 
-        # 4. Match reminders with contacts
         data = pd.merge(
             reminders,
             contacts,
@@ -136,24 +209,7 @@ def automation_engine():
 
         unmatched = data[data["_merge"] != "both"]
 
-        if not unmatched.empty:
-            print(
-                f"Validation stopped: {len(unmatched)} reminder(s) "
-                "have no matching contact."
-            )
-            logging.error("Unmatched reminder contacts detected.")
-
-            for _, row in unmatched.iterrows():
-                results.append([
-                    row.get("reminder_name", ""),
-                    row.get("email", ""),
-                    row.get("task", ""),
-                    "NO MATCHING CONTACT",
-                    datetime.now(),
-                ])
-
-            data = data[data["_merge"] == "both"]
-
+        data = data[data["_merge"] == "both"].copy()
         data = data.drop(columns=["_merge"])
 
         print("\nDATA SUMMARY")
@@ -162,82 +218,145 @@ def automation_engine():
         print("Matched reminders:", len(data))
         print("Unmatched reminders:", len(unmatched))
 
-        # 5. Prepare email execution
-        if data.empty:
-            print("No matched reminders to process.")
-        else:
-            if not DRY_RUN:
-                print("\nLIVE EMAIL MODE")
-                print("Real emails may be sent to the matched recipients.")
-                approval = input(
-                    "Type SEND to approve this execution: "
-                )
+        # 5. Identify reminders that are due
+        current_time = datetime.now()
+        due_reminders = []
 
-                if approval.strip() != "SEND":
-                    print("Execution cancelled. No emails were sent.")
-                    logging.warning("Live email execution cancelled.")
-                    return
+        for _, row in data.iterrows():
 
-            # 6. Process matched reminders
-            for _, row in data.iterrows():
+            scheduled_datetime = datetime.strptime(
+                f"{row['scheduled_date']} {row['scheduled_time']}",
+                "%Y-%m-%d %H:%M",
+            )
 
-                name = row.get("contact_name", "User")
-                email = row["email"]
+            if make_reminder_key(row) in sent_keys:
+                results.append([
+                    row["contact_name"],
+                    row["email"],
+                    row["task"],
+                    "ALREADY SENT",
+                    current_time,
+                ])
 
-                template_path = os.path.join(
-                    "templates",
-                    f"{row['template_name']}.txt",
-                )
+            elif scheduled_datetime > current_time:
+                results.append([
+                    row["contact_name"],
+                    row["email"],
+                    row["task"],
+                    "SCHEDULED",
+                    current_time,
+                ])
 
-                if not os.path.exists(template_path):
-                    print(f"Missing template: {template_path}")
+            else:
+                due_reminders.append(row)
 
+        # 6. Report unmatched contacts
+        for _, row in unmatched.iterrows():
+            results.append([
+                row.get("reminder_name", ""),
+                row.get("email", ""),
+                row.get("task", ""),
+                "NO MATCHING CONTACT",
+                current_time,
+            ])
+
+        print("\nSCHEDULING SUMMARY")
+        print("Due reminders:", len(due_reminders))
+        print("Future reminders:", sum(
+            1 for result in results if result[3] == "SCHEDULED"
+        ))
+        print("Previously sent:", sum(
+            1 for result in results if result[3] == "ALREADY SENT"
+        ))
+
+        # 7. Ask approval only when live emails are due
+        if due_reminders and not DRY_RUN:
+
+            print("\nLIVE EMAIL MODE")
+            print("Real emails may be sent to recipients.")
+
+            approval = input(
+                "Type SEND to approve this execution: "
+            )
+
+            if approval.strip() != "SEND":
+                print("Execution cancelled. No emails were sent.")
+
+                for row in due_reminders:
                     results.append([
-                        name,
-                        email,
+                        row["contact_name"],
+                        row["email"],
                         row["task"],
-                        "MISSING TEMPLATE",
-                        datetime.now(),
+                        "CANCELLED",
+                        current_time,
                     ])
 
-                    continue
+                due_reminders = []
 
-                with open(
-                    template_path,
-                    "r",
-                    encoding="utf-8",
-                ) as file:
-                    template = file.read()
+        # 8. Process due reminders
+        for row in due_reminders:
 
-                # Personalize email
-                body = template.replace(
-                    "{{name}}",
-                    str(name),
-                )
+            name = row["contact_name"]
+            email = row["email"]
 
-                body = body.replace(
-                    "{{task}}",
-                    str(row["reminder_text"]),
-                )
+            template_path = os.path.join(
+                "templates",
+                f"{row['template_name']}.txt",
+            )
 
-                subject = f"Reminder: {row['task']}"
-
-                status = send_email(
-                    email,
-                    name,
-                    subject,
-                    body,
-                )
+            if not os.path.exists(template_path):
+                print(f"Missing template: {template_path}")
 
                 results.append([
                     name,
                     email,
                     row["task"],
-                    status,
+                    "MISSING TEMPLATE",
                     datetime.now(),
                 ])
 
-        # 7. Generate execution report
+                continue
+
+            with open(
+                template_path,
+                "r",
+                encoding="utf-8",
+            ) as file:
+                template = file.read()
+
+            body = template.replace(
+                "{{name}}",
+                str(name),
+            )
+
+            body = body.replace(
+                "{{task}}",
+                str(row["reminder_text"]),
+            )
+
+            subject = f"Reminder: {row['task']}"
+
+            status = send_email(
+                email,
+                name,
+                subject,
+                body,
+            )
+
+            results.append([
+                name,
+                email,
+                row["task"],
+                status,
+                datetime.now(),
+            ])
+
+            # Only successful real sends enter permanent history
+            if status == "SENT":
+                record_successful_send(row)
+                sent_keys.add(make_reminder_key(row))
+
+        # 9. Generate execution report
         report = pd.DataFrame(
             results,
             columns=[
@@ -251,14 +370,15 @@ def automation_engine():
 
         report.to_csv(REPORT_PATH, index=False)
 
-        print("\nExecution report generated successfully.")
-        print("Report location:", REPORT_PATH)
+        print("\nEXECUTION SUMMARY")
+        print("Report generated:", REPORT_PATH)
+        print("Execution mode:", "DRY RUN" if DRY_RUN else "LIVE")
 
         logging.info("Automation execution completed.")
 
     except Exception as error:
 
-        logging.error(f"ENGINE ERROR: {error}")
+        logging.exception("ENGINE ERROR")
         print(f"\nERROR: {error}")
         print("No further emails will be processed.")
 

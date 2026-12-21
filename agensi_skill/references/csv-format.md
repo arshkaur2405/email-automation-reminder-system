@@ -1,26 +1,48 @@
 
-# Customer CSV Format
+# Email Automation CSV Format
 
-The initial workflow expects these columns:
+The workflow uses two CSV files.
+
+## 1. contacts.csv
 
 | Column | Required | Description |
 |---|---|---|
-| name | Yes | Customer name |
-| email | Yes | Customer email |
-| reminder_date | Yes | Reminder date |
-| subject | Yes | Email subject |
-| body | Yes | Email message |
-
-Date format: YYYY-MM-DD
+| name | Yes | Recipient name |
+| email | Yes | Recipient email address |
 
 Example:
 
-name,email,reminder_date,subject,body
-Aman,aman@example.com,2027-01-05,Payment Reminder,Please review your pending payment.
-Priya,priya@example.com,2027-01-07,Appointment Reminder,Your appointment is approaching.
+name,email
+Aman,aman@example.com
+Priya,priya@example.com
 
-Use fictional data when testing.
+## 2. reminders.csv
 
-Do not upload real customer information to
-the marketplace or public GitHub repository.
-..
+| Column | Required | Description |
+|---|---|---|
+| name | Yes | Recipient name |
+| email | Yes | Recipient email |
+| task | Yes | Reminder task |
+| scheduled_date | Yes | Scheduled date |
+| scheduled_time | Yes | Scheduled time |
+| template_name | Yes | Email template name |
+| reminder_text | Yes | Reminder message |
+
+Date format: YYYY-MM-DD
+
+Time format: HH:MM (24-hour format)
+
+Example:
+
+name,email,task,scheduled_date,scheduled_time,template_name,reminder_text
+Aman,aman@example.com,Project Review,2026-12-22,10:00,reminder,Review the project
+Priya,priya@example.com,Submit Report,2026-12-22,15:00,reminder,Submit the report
+
+## Important Notes
+
+- Use fictional data when testing.
+- Do not upload real customer information to public repositories.
+- Invalid dates, times, and email addresses are rejected.
+- Duplicate reminder entries are rejected.
+- Future reminders remain scheduled until their due date and time.
+- Successfully sent reminders are recorded in the output history.

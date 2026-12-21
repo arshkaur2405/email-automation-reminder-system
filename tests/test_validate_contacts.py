@@ -39,6 +39,7 @@ def test_validate_reminders(tmp_path):
             "name": "Aman",
             "email": "aman@example.com",
             "task": "Project Review",
+            "scheduled_date": "2026-12-22",
             "scheduled_time": "15:30",
             "template_name": "reminder",
             "reminder_text": "Review the project",
@@ -47,6 +48,7 @@ def test_validate_reminders(tmp_path):
             "name": "Priya",
             "email": "priya@example.com",
             "task": "Submit Report",
+            "scheduled_date": "2026-12-22",
             "scheduled_time": "25:90",
             "template_name": "reminder",
             "reminder_text": "Submit the report",
@@ -64,6 +66,32 @@ def test_validate_reminders(tmp_path):
     )
 
 
+def test_invalid_scheduled_date(tmp_path):
+    csv_file = tmp_path / "reminders.csv"
+
+    rows = [
+        {
+            "name": "Aman",
+            "email": "aman@example.com",
+            "task": "Project Review",
+            "scheduled_date": "invalid-date",
+            "scheduled_time": "10:00",
+            "template_name": "reminder",
+            "reminder_text": "Review the project",
+        }
+    ]
+
+    write_csv(csv_file, rows)
+    result = validate_reminders(csv_file)
+
+    assert result["total"] == 1
+    assert result["valid_count"] == 0
+    assert result["invalid_count"] == 1
+    assert "Invalid scheduled_date; expected YYYY-MM-DD" in (
+        result["invalid_records"][0]["errors"]
+    )
+
+
 def test_multiple_reminders_for_same_person_are_allowed(tmp_path):
     csv_file = tmp_path / "reminders.csv"
 
@@ -72,6 +100,7 @@ def test_multiple_reminders_for_same_person_are_allowed(tmp_path):
             "name": "Aman",
             "email": "aman@example.com",
             "task": "Project Review",
+            "scheduled_date": "2026-12-22",
             "scheduled_time": "10:00",
             "template_name": "reminder",
             "reminder_text": "Review the project",
@@ -80,6 +109,7 @@ def test_multiple_reminders_for_same_person_are_allowed(tmp_path):
             "name": "Aman",
             "email": "aman@example.com",
             "task": "Submit Report",
+            "scheduled_date": "2026-12-22",
             "scheduled_time": "15:00",
             "template_name": "reminder",
             "reminder_text": "Submit the report",
@@ -101,6 +131,7 @@ def test_duplicate_reminder_is_rejected(tmp_path):
         "name": "Aman",
         "email": "aman@example.com",
         "task": "Project Review",
+        "scheduled_date": "2026-12-22",
         "scheduled_time": "10:00",
         "template_name": "reminder",
         "reminder_text": "Review the project",
